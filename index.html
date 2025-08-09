@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Permaweb Quiz Adventure — AO / Arweave / AR.IO</title>
+<meta name="description" content="Interactive story + quiz about Arweave, AO and AR.IO (50 nodes, 25 quizzes)" />
+<style>
+  :root{
+    --accent:#6ee7b7;
+    --muted:#cbd5e1;
+    --panel: rgba(2,6,23,0.72);
+  }
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:#071024}
+  body{
+    display:flex;align-items:center;justify-content:center;padding:18px;
+    background-image: linear-gradient(180deg, rgba(2,6,23,0.64), rgba(2,6,23,0.64)), url('https://i.imgur.com/5TOyn30.jpeg');
+    background-size:cover;background-position:center;color:#e6eef6;
+  }
+  .wrap{width:100%;max-width:980px;border-radius:14px;background:linear-gradient(180deg, rgba(0,0,0,0.62), rgba(0,0,0,0.7));padding:16px;box-sizing:border-box;box-shadow:0 30px 60px rgba(0,0,0,0.6)}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .logo{width:48px;height:48px;border-radius:8px;background:rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff}
+  h1{margin:0;font-size:20px;color:var(--accent)}
+  .meta{margin-left:auto;color:var(--muted);font-size:13px}
+  .main{display:grid;grid-template-columns:1fr 320px;gap:16px;align-items:start}
+  @media(max-width:880px){.main{grid-template-columns:1fr}}
+  .panel{background:var(--panel);padding:14px;border-radius:10px;min-height:320px;position:relative}
+  #nodeTitle{font-weight:700;color:var(--accent);margin-bottom:8px}
+  #nodeText{padding:12px;background:linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.4));border-radius:8px;min-height:160px;font-size:15px;line-height:1.6;opacity:0;transform:translateY(8px);transition:opacity .36s, transform .36s}
+  .choices{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+  .choice{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.06);padding:12px;border-radius:10px;cursor:pointer;color:var(--accent);font-weight:600;text-align:left}
+  .choice:hover{transform:translateY(-3px);box-shadow:0 10px 30px rgba(0,0,0,0.6)}
+  .side{background:linear-gradient(180deg, rgba(0,0,0,0.45), rgba(0,0,0,0.4));padding:12px;border-radius:10px}
+  #bgPreview{height:160px;border-radius:8px;background-image:url('https://i.imgur.com/5TOyn30.jpeg');background-size:cover;background-position:center;border:1px solid rgba(255,255,255,0.04);filter:contrast(1.05) brightness(1.02);margin-bottom:10px}
+  .controls{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  button.ui{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--accent);padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px}
+  .small{font-size:13px;padding:6px 8px}
+  .history{margin-top:12px;background:rgba(0,0,0,0.35);padding:10px;border-radius:10px;max-height:220px;overflow:auto;font-size:13px;color:var(--muted)}
+  .quizBox{background:linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0.5));padding:12px;border-radius:8px;margin-top:12px}
+  .quizQuestion{font-weight:700;margin-bottom:8px}
+  .quizOption{display:block;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04);padding:10px;border-radius:8px;margin:6px 0;cursor:pointer;color:var(--muted)}
+  .quizOption.selected{border-color:var(--accent);color:var(--accent);background:rgba(110,231,183,0.03)}
+  .reward{background:linear-gradient(90deg, rgba(110,231,183,0.06), rgba(110,231,183,0.03));border:1px solid rgba(110,231,183,0.08);padding:10px;border-radius:8px;margin-top:12px;color:#dfffe9}
+  input[type="text"]{width:100%;padding:10px;border-radius:6px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:var(--accent);box-sizing:border-box}
+  footer{display:flex;justify-content:space-between;color:var(--muted);margin-top:12px;font-size:13px}
+  .note{font-size:12px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+  <div class="wrap" role="main">
+    <header>
+      <div class="logo">AO</div>
+      <div>
+        <h1>Permaweb Quiz Adventure</h1>
+        <div class="note">50 nodes • 25 quizzes • score affects reward</div>
+      </div>
+      <div class="meta">AO · Arweave · AR.IO</div>
+    </header>
+
+    <div class="main">
+      <main class="panel" aria-live="polite">
+        <div id="nodeTitle">Loading…</div>
+        <div id="nodeText">—</div>
+
+        <div id="quizContainer" class="quizBox" style="display:none">
+          <div class="quizQuestion" id="quizQ"></div>
+          <div id="quizOptions"></div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button class="ui small" id="quizSubmit">Submit Answer</button>
+            <button class="ui small" id="quizSkip">Skip (counts as wrong)</button>
+          </div>
+          <div id="quizFeedback" class="note"></div>
+        </div>
+
+        <div class="choices" id="choices" role="list"></div>
+
+        <div class="controls">
+          <button class="ui small" id="undoBtn">⟵ Undo</button>
+          <button class="ui small" id="restartBtn">⟲ Restart</button>
+          <button class="ui small" id="exportBtn">⬇ Export State</button>
+        </div>
+      </main>
+
+      <aside class="side" aria-label="Side Panel">
+        <div id="bgPreview" aria-hidden="true"></div>
+        <div><strong>Progress</strong></div>
+        <div style="margin-top:8px">Node: <span id="curNode">-</span> · Steps: <span id="stepCount">0</span></div>
+        <div class="history" id="history">History empty</div>
+        <div id="rewardArea"></div>
+      </aside>
+    </div>
+
+    <footer>
+      <div>Local demo — offline</div>
+      <div>v-quiz</div>
+    </footer>
+  </div>
+
+<script>
+/* ---------- QUIZ BANK (25 questions) ---------- */
+const QUIZZES = [
+  { q:"What is the Permaweb?", opts:["A temporary cache","A permanent, decentralized web stored on Arweave","A VPN service","A centralized CDN"], a:1, explain:"Permaweb is built on Arweave and stores data permanently."},
+  { q:"What token powers Arweave?", opts:["AR","AO","ETH","BTC"], a:0, explain:"AR is Arweave's native token used to pay for storage."},
+  { q:"What is a SmartWeave contract?", opts:["On-chain immediate contracts","Contracts executed client-side but verified on-chain","A file format","A DB"], a:1, explain:"SmartWeave code is executed by clients and results verified on-chain."},
+  { q:"What is AO in the Arweave ecosystem?", opts:["A game engine","A decentralized compute & messaging layer","An NFT marketplace","A miner"], a:1, explain:"AO provides compute and messaging for Permaweb apps."},
+  { q:"What does AR.IO focus on?", opts:["Video streaming","Gateway infrastructure and Permaweb services","CPU mining","Browser extensions"], a:1, explain:"AR.IO runs gateways and Permaweb services."},
+  { q:"How does Arweave ensure permanence?", opts:["Multiple decentralized nodes store data","Monthly backups","Single server redundancy","Auto-delete"], a:0, explain:"Data is stored across many nodes with incentives for long-term storage."},
+  { q:"What is a gateway in Arweave terms?", opts:["A web access point to Permaweb content","A miner address","A random oracle","An encryption key"], a:0, explain:"Gateways allow users to fetch Arweave data easily."},
+  { q:"What is SmartWeave's advantage?", opts:["Lower cost & flexible off-chain execution","Faster PoW","Guaranteed instant finality","Unlimited storage"], a:0, explain:"SmartWeave lets complex logic run client-side, lowering costs."},
+  { q:"AO processes are primarily driven by:", opts:["Message passing & actors","Central server jobs","Email","USB transfer"], a:0, explain:"AO uses messages between processes for coordination."},
+  { q:"What does 'Pay once, store forever' refer to?", opts:["Arweave payment model","Monthly hosting","Temporary cache","Freemium model"], a:0, explain:"Arweave uses a one-time fee model for permanence."},
+  { q:"What is a Permaweb domain used for?", opts:["Pointing to permanent content","Encrypting data","Mining rewards","Running local programs"], a:0, explain:"Domains make accessing Permaweb content user-friendly."},
+  { q:"Which mechanism does Arweave use (short name)?", opts:["PoS","PoW","SPoRA (proof of access)","DPoS"], a:2, explain:"Arweave's approach uses proof/availability ideas (SPoRA-like)."},
+  { q:"Who runs AO processes?", opts:["Anyone with resources","Only core team","Only miners","Only gateway operators"], a:0, explain:"AO is permissionless—participants can run processes."},
+  { q:"AR.IO gateways help with:", opts:["Faster, reliable access to Permaweb content","Making data mutable","Deleting old data","Centralized control"], a:0, explain:"Gateways mirror and serve content for speed and accessibility."},
+  { q:"If data is 'immutable', it means:", opts:["Cannot be changed once written","Can be edited later","Expires after time","Only visible to owner"], a:0, explain:"Immutable data can't be altered after confirmation."},
+  { q:"Why decentralization matters?", opts:["Avoid single points of failure","Make everything slower","Increase censorship","Reduce innovation"], a:0, explain:"Decentralization increases resilience and resists censorship."},
+  { q:"AO messaging is typically:", opts:["Encrypted & asynchronous","Public-only","Realtime video","SMS-based"], a:0, explain:"AO supports encrypted async messages."},
+  { q:"What is Warp in the ecosystem?", opts:["SmartWeave toolkit","A miner","A token","A storage node"], a:0, explain:"Warp is a framework/tooling for SmartWeave contracts."},
+  { q:"Which is true about Arweave payments?", opts:["One-time upfront storage payment","Monthly subscription","Pay-per-view","Free unlimited"], a:0, explain:"Arweave's model is pay-once for long-term storage."},
+  { q:"AR.IO's vision is:", opts:["A decentralized gateway network","Centralized hosting","Private DNS","Cloud-only services"], a:0, explain:"They aim to decentralize access delivery to the Permaweb."},
+  { q:"What does AO enable developers to build?", opts:["Scalable decentralized apps & processes","Only static sites","Traditional databases","Closed-source tools"], a:0, explain:"AO enables dynamic, message-driven decentralized apps."},
+  { q:"How many quiz questions are in this game?", opts:["10","25","50","100"], a:1, explain:"There are 25 quiz questions (one every 2 nodes)."},
+  { q:"Which is NOT part of Arweave ecosystem?", opts:["SmartWeave","AO","AR.IO","Ethereum core protocol"], a:3, explain:"Ethereum core is separate; others are Arweave ecosystem pieces."},
+  { q:"If you want a blog stored forever use:", opts:["Arweave","Dropbox","Local HDD only","Temporary cache"], a:0, explain:"Arweave is designed for permanent web content."},
+  { q:"What increases your final demo reward here?", opts:["Correct quiz answers","Closing the browser","Skipping quizzes","Entering wrong wallet"], a:0, explain:"Correct quiz answers add to your quiz score and increase bonus."}
+];
+
+/* ---------- STORY (50 nodes) ---------- */
+const STORY = (function(){
+  const nodes = {};
+  const TOTAL = 50;
+  const END_START = 41;
+  for(let i=1;i<=TOTAL;i++){
+    const id = 'n'+i;
+    if(i < END_START){
+      // general progressive nodes with some flavor and small branching
+      let text = `You arrive at waypoint ${i} in the Permaweb Realm. Echoes, archives and AO actors drift nearby. Choose your next move.`;
+      // every 6th node give 3 options for variety
+      let choices = (i%6===0) ? [
+        {text:"Follow the index", to:`n${Math.min(i+1,TOTAL)}`},
+        {text:"Probe the fragment", to:`n${Math.min(i+2,TOTAL)}`},
+        {text:"Call an AO Actor", to:`n${Math.min(i+3,TOTAL)}`}
+      ] : [
+        {text:"Follow the index", to:`n${Math.min(i+1,TOTAL)}`},
+        {text:"Probe the fragment", to:`n${Math.min(i+2,TOTAL)}`}
+      ];
+      nodes[id] = { title:`Waypoint ${i}`, text, choices };
+    } else {
+      // endings (some secret-style)
+      let title,text;
+      const secret = (i===45||i===49);
+      if(secret){
+        title = `Hidden Revelation ${i-END_START+1}`;
+        text = `Hidden Revelation: At waypoint ${i}, the Permaweb reveals an arcane collaboration — you gain rare insight.`;
+      } else {
+        const k = (i-END_START+1) % 4;
+        if(k===1){ title=`Archivist Ending ${i-END_START+1}`; text=`Archivist Ending: Your lifetime is devoted to preserving Permaweb history.`; }
+        else if(k===2){ title=`Guardian Ending ${i-END_START+1}`; text=`Guardian Ending: You stand watch at a gateway, steady and resolute.`; }
+        else if(k===3){ title=`Lost Ending ${i-END_START+1}`; text=`Lost Ending: Depths of the chain swallow your trail; knowledge remains but you're adrift.`; }
+        else { title=`Legendary Ending ${i-END_START+1}`; text=`Legendary Ending: A hidden block bears your name across mirrors.`; }
+      }
+      nodes[id] = { title, text, choices:[{text:"Restart the journey", to:"n1"}], meta:{ending:true} };
+    }
+  }
+
+  // flavor tweaks for readability
+  nodes['n3'].text = "A mosaic of signatures floats before you. A riddle appears: 'Where echoes sleep, the key lies beneath quiet gateways.'";
+  nodes['n7'].text = "You discover an old ledger with an Arweave TX memo — its note hints at a hidden shard behind a decoy mirror.";
+  nodes['n12'].text = "You meet Echo, an AO Actor. Echo offers a fragment of proof-of-history if you retrieve a lost mirror index.";
+  nodes['n21'].text = "A spawnpoint hides a routing table with an entry labeled 'token of integrity'.";
+  nodes['n28'].text = "A sealed archive hums: 'Eternal Node — Witness Required.' Cooperation seems necessary.";
+  nodes['n34'].text = "An old process awakens, offering a shard that needs other shards across mirrors.";
+  nodes['n39'].text = "You decode an inversion puzzle; a less-queried gateway shimmers with possibility.";
+  return { id:'perma_50_quiz_v1', start:'n1', nodes };
+})();
+
+/* ---------- STATE ---------- */
+const STATE_KEY = 'perma_quiz_state_v1';
+const SUBMIT_KEY = 'perma_quiz_submissions_v1';
+let state = { nodeId: null, history: [], quizScore: 0, quizzesTaken: 0 };
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STATE_KEY);
+    if(raw) state = JSON.parse(raw);
+  }catch(e){ state = { nodeId:null, history:[], quizScore:0, quizzesTaken:0 } }
+  if(!state || !state.nodeId) state = { nodeId: STORY.start, history: [], quizScore:0, quizzesTaken:0 };
+}
+function saveState(){ try{ localStorage.setItem(STATE_KEY, JSON.stringify(state)); }catch(e){} }
+
+/* ---------- UI refs ---------- */
+const titleEl = document.getElementById('nodeTitle');
+const textEl = document.getElementById('nodeText');
+const choicesEl = document.getElementById('choices');
+const curEl = document.getElementById('curNode');
+const stepsEl = document.getElementById('stepCount');
+const historyEl = document.getElementById('history');
+const rewardArea = document.getElementById('rewardArea');
+
+const quizContainer = document.getElementById('quizContainer');
+const quizQ = document.getElementById('quizQ');
+const quizOptions = document.getElementById('quizOptions');
+const quizSubmit = document.getElementById('quizSubmit');
+const quizSkip = document.getElementById('quizSkip');
+const quizFeedback = document.getElementById('quizFeedback');
+
+let currentQuizIndex = null;
+let selectedOption = null;
+
+/* ---------- Helpers ---------- */
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function isEvenNodeId(nodeId){
+  const n = parseInt(nodeId.replace('n',''),10);
+  return n % 2 === 0;
+}
+
+/* ---------- RENDER ---------- */
+function render(){
+  const node = STORY.nodes[state.nodeId];
+  if(!node){ titleEl.textContent='Unknown'; textEl.textContent = 'Missing node: '+state.nodeId; choicesEl.innerHTML=''; return; }
+  titleEl.textContent = node.title || '(untitled)';
+  textEl.textContent = node.text || '';
+  // animate
+  textEl.style.opacity='0'; textEl.style.transform='translateY(8px)';
+  setTimeout(()=>{ textEl.style.opacity='1'; textEl.style.transform='translateY(0)'; }, 20);
+
+  // if this node is even-indexed -> show quiz before enabling choices
+  const even = isEvenNodeId(state.nodeId);
+  if(even){
+    // pick quiz based on node number: map n2->q0, n4->q1, ... n50->q24
+    const n = parseInt(state.nodeId.replace('n',''),10);
+    const qIndex = (n/2) - 1; // 1->0
+    currentQuizIndex = qIndex;
+    showQuiz(qIndex);
+    // hide choices until quiz answered
+    choicesEl.innerHTML = ''; // choices will render after quiz answered
+  } else {
+    // normal node, render choices
+    quizContainer.style.display = 'none';
+    renderChoices(node);
+  }
+
+  // history, progress
+  historyEl.innerHTML = state.history.length ? state.history.map(h=>`• <span style="color:var(--muted)">${new Date(h.ts).toLocaleString()}</span> — ${escapeHtml(h.choiceText)} → <strong>${h.to}</strong>`).join('<br>') : 'History empty';
+  curEl.textContent = state.nodeId;
+  stepsEl.textContent = state.history.length;
+  saveState();
+  // clear reward area (will be set at endings)
+  rewardArea.innerHTML = '';
+  // if ending and quiz already answered (or node odd but ending) show reward UI
+  const isEnding = node.meta && node.meta.ending;
+  if(isEnding && !isEvenNodeId(state.nodeId)){
+    // odd endings (shouldn't happen here) still show reward
+    showReward(node);
+  }
+}
+
+/* render choices for node */
+function renderChoices(node){
+  choicesEl.innerHTML = '';
+  (node.choices || []).forEach((ch, idx)=>{
+    const b = document.createElement('button');
+    b.className = 'choice';
+    b.textContent = ch.text;
+    b.addEventListener('click', ()=> choose(idx));
+    choicesEl.appendChild(b);
+  });
+  // if node is an ending and choices include restart, show reward UI
+  if(node.meta && node.meta.ending){
+    showReward(node);
+  }
+}
+
+/* ---------- CHOOSING ---------- */
+function choose(idx){
+  const node = STORY.nodes[state.nodeId];
+  const ch = node.choices && node.choices[idx];
+  if(!ch) return;
+  state.history.push({ from: state.nodeId, to: ch.to, choiceText: ch.text, ts: Date.now() });
+  state.nodeId = ch.to;
+  render();
+}
+
+/* ---------- QUIZ ---------- */
+function showQuiz(qIndex){
+  const q = QUIZZES[qIndex];
+  if(!q){ quizContainer.style.display='none'; return; }
+  quizContainer.style.display = 'block';
+  quizFeedback.textContent = '';
+  selectedOption = null;
+  // populate
+  quizQ.textContent = q.q;
+  quizOptions.innerHTML = '';
+  q.opts.forEach((opt, i)=>{
+    const div = document.createElement('div');
+    div.className = 'quizOption';
+    div.textContent = opt;
+    div.dataset.index = i;
+    div.addEventListener('click', ()=> {
+      // select
+      Array.from(quizOptions.children).forEach(c=>c.classList.remove('selected'));
+      div.classList.add('selected');
+      selectedOption = i;
+    });
+    quizOptions.appendChild(div);
+  });
+  // disable submit until choose
+  quizSubmit.onclick = () => submitQuizAnswer(qIndex);
+  quizSkip.onclick = () => skipQuiz(qIndex);
+}
+
+function submitQuizAnswer(qIndex){
+  if(selectedOption === null){
+    alert('Please select an answer (or Skip).');
+    return;
+  }
+  const q = QUIZZES[qIndex];
+  const ok = (selectedOption === q.a);
+  state.quizzesTaken = (state.quizzesTaken || 0) + 1;
+  if(ok){
+    state.quizScore = (state.quizScore || 0) + 1;
+    quizFeedback.textContent = 'Correct — ' + q.explain;
+    quizFeedback.style.color = 'lightgreen';
+  } else {
+    quizFeedback.textContent = 'Wrong — ' + q.explain;
+    quizFeedback.style.color = '#fda4af';
+  }
+  saveState();
+  // after small delay show choices (if ending, allow reward claim)
+  setTimeout(()=>{
+    quizContainer.style.display = 'none';
+    // now render choices for the current node
+    const node = STORY.nodes[state.nodeId];
+    renderChoices(node);
+  }, 900);
+}
+
+function skipQuiz(qIndex){
+  // count as taken but wrong (no increment of quizScore)
+  state.quizzesTaken = (state.quizzesTaken || 0) + 1;
+  quizFeedback.textContent = 'Skipped — counted as incorrect.';
+  quizFeedback.style.color = '#fda4af';
+  saveState();
+  setTimeout(()=>{
+    quizContainer.style.display = 'none';
+    const node = STORY.nodes[state.nodeId];
+    renderChoices(node);
+  }, 700);
+}
+
+/* ---------- REWARD ---------- */
+function showReward(node){
+  // only show once choices available (quiz answered)
+  const submittedKey = 'perma_quiz_submitted_' + state.nodeId;
+  if(localStorage.getItem(submittedKey)){
+    rewardArea.innerHTML = `<div class="reward">You already submitted a wallet for this ending. Thank you!</div>`;
+    return;
+  }
+  // compute reward: base random 10-100 + quiz bonus (quizScore/25 * 30) capped 100
+  const base = Math.floor(Math.random()*91)+10;
+  const quizBonus = Math.round(((state.quizScore || 0) / QUIZZES.length) * 30); // up to +30
+  let total = Math.min(100, base + quizBonus);
+  rewardArea.innerHTML = `
+    <div class="reward">
+      <strong>Ending reached: ${escapeHtml(node.title)}</strong>
+      <div style="margin-top:8px">You answered <strong>${state.quizScore || 0}</strong> / ${QUIZZES.length} quizzes correctly.</div>
+      <div style="margin-top:8px">Base reward: <strong>${base}</strong> points. Bonus: <strong>${quizBonus}</strong>. <br><strong>Total: ${total} AO Points</strong>.</div>
+      <div style="margin-top:8px">Enter wallet address to claim (demo saves locally):</div>
+      <div style="margin-top:8px"><input id="walletInput" placeholder="Wallet address (e.g. arweave)"></div>
+      <div style="margin-top:8px"><button id="submitWallet" class="ui small">Submit Wallet</button></div>
+      <div class="note">Local demo: submissions stored in localStorage. For production integrate a backend endpoint.</div>
+    </div>
+  `;
+  document.getElementById('submitWallet').addEventListener('click', ()=>{
+    const w = document.getElementById('walletInput').value.trim();
+    if(!w){ alert('Please enter wallet address.'); return; }
+    if(w.length < 20 && !confirm('Address looks short. Submit anyway?')) return;
+    const entry = { node: state.nodeId, wallet:w, points: total, quizScore: state.quizScore || 0, ts: Date.now() };
+    let arr = [];
+    try{ arr = JSON.parse(localStorage.getItem(SUBMIT_KEY) || '[]'); }catch(e){ arr = []; }
+    arr.push(entry);
+    localStorage.setItem(SUBMIT_KEY, JSON.stringify(arr));
+    localStorage.setItem(submittedKey, '1');
+    rewardArea.innerHTML = `<div class="reward">Thank you! Wallet saved locally. Points: <strong>${total}</strong></div>`;
+    alert('Wallet saved locally. For real distribution, connect to a secure server endpoint.');
+  });
+}
+
+/* ---------- CONTROLS ---------- */
+document.getElementById('undoBtn').addEventListener('click', ()=>{
+  if(!state.history.length) return alert('Nothing to undo.');
+  state.history.pop();
+  if(state.history.length){
+    state.nodeId = state.history[state.history.length-1].to || state.history[state.history.length-1].from || STORY.start;
+  } else state.nodeId = STORY.start;
+  render();
+});
+document.getElementById('restartBtn').addEventListener('click', ()=>{
+  if(!confirm('Restart the story?')) return;
+  state = { nodeId: STORY.start, history: [], quizScore:0, quizzesTaken:0 };
+  render();
+});
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const payload = { storyId: STORY.id, ts: Date.now(), state };
+  const blob = new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=`perma_quiz_state_${Date.now()}.json`; a.click(); URL.revokeObjectURL(url);
+});
+
+/* ---------- INIT ---------- */
+loadState();
+render();
+
+</script>
+</body>
+</html>
